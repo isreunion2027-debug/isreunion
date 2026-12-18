@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/design/reunion_demo.html */
+@theme {
+  --color-navy: #101d35;
+  --color-navy-2: #182b4b;
+  --color-navy-3: #203b62;
+  --color-navy-deep: #0d192e;
+  --color-gold: #d8b56d;
+  --color-gold-light: #e8c982;
+  --color-gold-dark: #b18b43;
+  --color-gold-soft: #f5efdf;
+  --color-cream: #f7f5ef;
+  --color-ink: #17243a;
+  --color-muted: #718096;
+  --color-line: #e7e8eb;
+
+  --font-sans: var(--font-dm-sans), var(--font-hind-siliguri), ui-sans-serif, system-ui, sans-serif;
+  --font-bangla: var(--font-hind-siliguri), var(--font-dm-sans), sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-dark);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-[92%] max-w-[1140px];
+  }
+  .eyebrow {
+    @apply text-xs font-extrabold uppercase tracking-[3px] text-gold;
+  }
+  .section {
+    @apply py-16 sm:py-20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

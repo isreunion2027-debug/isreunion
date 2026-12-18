@@ -1,0 +1,284 @@
+// Reunion Platform — database schema
+// Money is stored as whole Taka (Int). Fees are whole numbers, so this avoids Decimal rounding issues.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  FINANCE_MANAGER
+  EVENT_MANAGER
+}
+
+enum RegistrationStatus {
+  PENDING // created, waiting for payment / verification
+  CONFIRMED // payment verified by admin
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING // member submitted TrxID, waiting for admin verification
+  PROCESSING // reserved for gateway checkout (SSLCommerz / bKash API)
+  PAID // verified
+  FAILED // rejected by admin or gateway
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  BKASH
+  NAGAD
+  ROCKET
+  BANK
+  SSLCOMMERZ
+}
+
+// ─────────────────────────────────────────────────────────────
+// Admin authentication (Better-Auth compatible tables)
+// Only admins have accounts. Public registration needs no account.
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
+  role             Role      @default(ADMIN)
+  banned           Boolean   @default(false) // disabled account
+  banReason        String?
+  banExpires       DateTime?
+  twoFactorEnabled Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions         Session[]
+  accounts         Account[]
+  twoFactors       TwoFactor[]
+  verifiedPayments Payment[]   @relation("PaymentVerifiedBy")
+  refunds          Refund[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id             String   @id
+  token          String   @unique
+  userId         String
+  expiresAt      DateTime
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  password              String? // password hash — never returned to the client
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model TwoFactor {
+  id          String @id
+  secret      String
+  backupCodes String
+  userId      String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("two_factors")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Event configuration (single row, id = 1) — controlled from admin panel
+// ─────────────────────────────────────────────────────────────
+
+model EventSettings {
+  id                   Int       @id @default(1)
+  eventName            String
+  tagline              String?
+  eventDate            DateTime
+  venue                String
+  feePerPerson         Int // Taka
+  maxGuests            Int       @default(4) // including the member
+  registrationOpen     Boolean   @default(true)
+  registrationDeadline DateTime?
+  contactPhone         String?
+  contactEmail         String?
+  updatedAt            DateTime  @updatedAt
+  updatedById          String?
+
+  @@map("event_settings")
+}
+
+// Which manual payment options members see (bKash / Nagad / Bank ...) — controlled from admin panel
+model PaymentMethod {
+  id            String          @id @default(cuid())
+  provider      PaymentProvider @unique
+  label         String
+  accountNumber String
+  accountName   String?
+  accountType   String? // e.g. "Personal", "Merchant", "Savings A/C"
+  instructions  String?
+  isActive      Boolean         @default(true)
+  sortOrder     Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@map("payment_methods")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Registrations & payments
+// ─────────────────────────────────────────────────────────────
+
+model Registration {
+  id               String             @id @default(cuid())
+  registrationCode String             @unique
+  name             String
+  batch            String
+  department       String
+  phone            String // normalised: 01XXXXXXXXX
+  email            String?
+  guestCount       Int                @default(1) // including the member
+  feePerPerson     Int // snapshot at registration time (Taka)
+  totalAmount      Int // feePerPerson * guestCount, computed on the server
+  photoPath        String? // object path in the private storage bucket
+  status           RegistrationStatus @default(PENDING)
+  statusNote       String?
+  confirmedAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([phone])
+  @@index([status])
+  @@index([createdAt])
+  @@map("registrations")
+}
+
+model Payment {
+  id              String          @id @default(cuid())
+  registrationId  String
+  provider        PaymentProvider
+  amount          Int // Taka — always taken from the registration, never from the client
+  transactionId   String // bKash/Nagad TrxID, bank reference, or gateway tran_id
+  senderNumber    String?
+  status          PaymentStatus   @default(PENDING)
+  gatewayRef      String? // val_id / paymentID for gateway payments (future)
+  gatewayResponse Json?
+  rejectionReason String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  registration Registration   @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  verifiedBy   User?          @relation("PaymentVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  refunds      Refund[]
+  events       PaymentEvent[]
+
+  // The same transaction ID can never be submitted twice for the same provider
+  @@unique([provider, transactionId])
+  @@index([registrationId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+// Webhook / callback idempotency (used when a gateway is added)
+model PaymentEvent {
+  id          String          @id @default(cuid())
+  paymentId   String?
+  provider    PaymentProvider
+  eventId     String
+  payloadHash String
+  processedAt DateTime        @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventId])
+  @@map("payment_events")
+}
+
+model Refund {
+  id           String   @id @default(cuid())
+  paymentId    String
+  amount       Int
+  reason       String
+  reference    String? // refund TrxID
+  refundedById String
+  createdAt    DateTime @default(now())
+
+  payment    Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  refundedBy User    @relation(fields: [refundedById], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+// Every admin action is recorded here
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // e.g. "payment.verify", "payment.reject", "settings.update"
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
