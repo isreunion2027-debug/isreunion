@@ -15,7 +15,8 @@ export const RATE_LIMITS = {
   register: { limit: 5, windowSec: 10 * 60 }, // 5 registrations / 10 min / IP
   paymentSubmit: { limit: 10, windowSec: 10 * 60 },
   statusLookup: { limit: 20, windowSec: 10 * 60 },
-  adminLogin: { limit: 5, windowSec: 15 * 60 },
+  adminLogin: { limit: 5, windowSec: 15 * 60 }, // per IP and per email
+  adminTotp: { limit: 10, windowSec: 15 * 60 },
 } satisfies Record<string, Rule>;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

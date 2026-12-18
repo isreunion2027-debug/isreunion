@@ -19,6 +19,7 @@ cp .env.example .env             # then fill in values (see below)
 npx prisma dev start isreunion   # local Postgres (or point DATABASE_URL/DIRECT_URL at Supabase)
 npm run db:deploy                # apply migrations
 npm run db:seed                  # event settings + payment methods (inactive)
+npm run db:seed-admin            # first Super Admin from SEED_ADMIN_* in .env
 npm run dev                      # http://localhost:3000
 ```
 
@@ -34,6 +35,7 @@ Without Supabase, uploaded photos are kept in the git-ignored `.data/` folder (d
 | `npm test` | Unit + integration tests (Vitest, local database only) |
 | `npm run test:e2e` | Build, then browser tests (Playwright with the installed Google Chrome) |
 | `npm run db:migrate` / `db:deploy` / `db:seed` / `db:studio` | Prisma |
+| `npm run db:seed-admin` | Create the first Super Admin (sign in at `/admin-login`, then turn on 2FA) |
 
 ## Security notes
 

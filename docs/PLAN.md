@@ -53,11 +53,15 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ 5.5 Playwright e2e (system Chrome, desktop + Pixel 7): all pages, mobile menu, full register-with-photo → pay → status flow
 
 ## Phase 6 — Admin authentication & RBAC
-- ⬜ 6.1 Better-Auth (email + password, Argon2id/scrypt), DB sessions, no public sign-up
-- ⬜ 6.2 TOTP two-factor auth, login rate limit
-- ⬜ 6.3 `permissions.ts` role → permission map; `requirePermission()` in DAL
-- ⬜ 6.4 Admin login page, `proxy.ts` redirect (UX only — real checks stay in the DAL)
-- ⬜ 6.5 Seed super admin from env
+- ✅ 6.1 Better-Auth (email + password, Argon2id), DB sessions (8 h, revocable, no cookie cache), no public sign-up,
+      HttpOnly `reunion-admin.*` cookies (`__Secure-` in production), disabled accounts blocked at session creation
+- ✅ 6.2 TOTP two-factor (mandatory before any admin page), 10 one-time backup codes, 2FA lockout (5 tries / 15 min),
+      login rate limit per IP and per email (5 / 15 min), audit log for login / failure / 2FA / logout
+- ✅ 6.3 `permissions.ts` role → permission map; `requirePagePermission()` / `requirePermission()` / `requireApiPermission()` in the DAL
+- ✅ 6.4 `/admin-login` (password → TOTP or backup code), `/admin/security` 2FA enrolment (QR + manual key),
+      admin shell + dashboard placeholder, sign out, `proxy.ts` redirect (UX only — real checks stay in the DAL)
+- ✅ 6.5 `npm run db:seed-admin` creates the first Super Admin from `SEED_ADMIN_*` env (never overwrites)
+- ✅ 6.6 Tests: RBAC unit tests; Playwright login → forced 2FA enrolment → logout → TOTP login
 
 ## Phase 7 — Admin panel: payment control (core)
 - ⬜ 7.1 Admin layout + dashboard (registrations, collected, pending verification)
@@ -88,7 +92,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | Original | Now | Why |
 |---|---|---|
 | `src/middleware.ts` | `src/proxy.ts` | Next.js 16 renamed middleware → proxy |
-| `api/auth/[...nextauth]` | `api/auth/[...all]` | Better-Auth instead of Auth.js (revocable DB sessions + 2FA) |
+| `api/auth/[...nextauth]` | *(not mounted)* | Better-Auth instead of Auth.js (revocable DB sessions + 2FA). Its HTTP handler is deliberately not exposed: login, 2FA and logout run through Server Actions (`auth.actions.ts`) that add our own rate limit + audit log, so there is no second, unthrottled login endpoint |
 | `admin_sessions` table | `session` table (Better-Auth) | Same purpose, managed by Better-Auth |
 | `photo_cards` table | — | Card is rendered on demand from the registration; nothing to store |
 | — | `payment_methods` table | Admin controls which methods/numbers are shown |

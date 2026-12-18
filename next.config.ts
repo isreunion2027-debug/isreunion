@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   experimental: {
+    // forbidden() / unauthorized() in the admin DAL → app/forbidden.tsx, app/unauthorized.tsx
+    authInterrupts: true,
     serverActions: {
       // Photo (max 4 MB, checked in image.service.ts) + form fields + multipart overhead.
       // Stays under Vercel's ~4.5 MB request limit.
