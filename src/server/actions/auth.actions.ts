@@ -11,7 +11,7 @@ import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/security";
 import { auth } from "@/modules/authentication/auth.config";
-import { PASSWORD_MAX_LENGTH } from "@/modules/authentication/permissions";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/authentication/permissions";
 import { getCurrentAdmin } from "@/server/dal/auth.dal";
 import { audit } from "@/server/services/audit.service";
 
@@ -134,6 +134,35 @@ export async function logoutAction(): Promise<void> {
     if (admin) await audit({ actorId: admin.id, action: "auth.logout" });
   }
   redirect("/admin-login");
+}
+
+/** Change own password (e.g. replace the temporary one). Signs out every other session. */
+export async function changePasswordAction(formData: FormData): Promise<SimpleResult> {
+  const admin = await getCurrentAdmin();
+  if (!admin) return { ok: false, error: "আবার লগইন করুন।" };
+  const limited = await rateLimit("adminLogin", `pw:${admin.id}`);
+  if (!limited.success) return { ok: false, error: TOO_MANY };
+
+  const currentPassword = str(formData, "currentPassword");
+  const newPassword = str(formData, "newPassword");
+  if (newPassword !== str(formData, "confirmPassword")) return { ok: false, error: "নতুন পাসওয়ার্ড দুটো মেলেনি।" };
+  if (newPassword.length < PASSWORD_MIN_LENGTH || newPassword.length > PASSWORD_MAX_LENGTH) {
+    return { ok: false, error: `নতুন পাসওয়ার্ড কমপক্ষে ${PASSWORD_MIN_LENGTH} অক্ষরের হতে হবে।` };
+  }
+  if (newPassword === currentPassword) return { ok: false, error: "নতুন পাসওয়ার্ড আগেরটা থেকে আলাদা হতে হবে।" };
+
+  try {
+    await auth().api.changePassword({
+      body: { currentPassword, newPassword, revokeOtherSessions: true },
+      headers: await headers(),
+    });
+    await audit({ actorId: admin.id, action: "auth.password.change" });
+    return { ok: true };
+  } catch (error) {
+    if (isAPIError(error)) return { ok: false, error: "বর্তমান পাসওয়ার্ড সঠিক নয়।" };
+    logger.error("password change failed", { error: String(error) });
+    return { ok: false, error: "পাসওয়ার্ড বদলানো যায়নি। আবার চেষ্টা করুন।" };
+  }
 }
 
 /** 2FA enrolment, step 1: confirm the password, get the QR code and backup codes. */

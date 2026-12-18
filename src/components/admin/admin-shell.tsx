@@ -6,16 +6,21 @@ import { logoutAction } from "@/server/actions/auth.actions";
 import { getCurrentAdmin } from "@/server/dal/auth.dal";
 
 /** Sidebar items. Each is shown only if the role has the permission (the page checks it again). */
-const NAV: Array<{ href: string; label: string; permission: Permission }> = [
-  { href: "/admin", label: "Dashboard", permission: "dashboard.view" },
-  // Phase 7 adds: payments, registrations, settings, payment methods, users, audit log
+const NAV: Array<{ href: string; label: string; anyOf: Permission[] }> = [
+  { href: "/admin", label: "Dashboard", anyOf: ["dashboard.view"] },
+  { href: "/admin/payments", label: "Payments", anyOf: ["payments.view"] },
+  { href: "/admin/registrations", label: "Registrations", anyOf: ["registrations.view"] },
+  { href: "/admin/settings", label: "Event & fee", anyOf: ["settings.event", "settings.fee"] },
+  { href: "/admin/payment-methods", label: "Payment methods", anyOf: ["settings.paymentMethods"] },
+  { href: "/admin/users", label: "Admins", anyOf: ["users.manage"] },
+  { href: "/admin/audit", label: "Audit log", anyOf: ["audit.view"] },
 ];
 
 export async function AdminShell({ children }: { children: ReactNode }) {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin-login");
 
-  const items = admin.twoFactorEnabled ? NAV.filter((i) => can(admin.role, i.permission)) : [];
+  const items = admin.twoFactorEnabled ? NAV.filter((i) => i.anyOf.some((p) => can(admin.role, p))) : [];
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { ChangePasswordForm } from "@/components/admin/change-password-form";
 import { TwoFactorSetup } from "@/components/admin/two-factor-setup";
 import { getCurrentAdmin } from "@/server/dal/auth.dal";
 
@@ -29,6 +30,13 @@ export default async function AdminSecurityPage() {
           <TwoFactorSetup />
         </>
       )}
+
+      {admin.twoFactorEnabled ? (
+        <section className="mt-8 rounded-2xl border border-line bg-white p-6">
+          <h2 className="mb-4 text-lg font-extrabold text-navy">পাসওয়ার্ড বদলান</h2>
+          <ChangePasswordForm />
+        </section>
+      ) : null}
     </div>
   );
 }

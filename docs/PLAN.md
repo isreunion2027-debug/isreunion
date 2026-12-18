@@ -64,13 +64,20 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - ✅ 6.6 Tests: RBAC unit tests; Playwright login → forced 2FA enrolment → logout → TOTP login
 
 ## Phase 7 — Admin panel: payment control (core)
-- ⬜ 7.1 Admin layout + dashboard (registrations, collected, pending verification)
-- ⬜ 7.2 Payments queue: filter/search, verify ✔ / reject ✖ with reason (atomic: payment `PAID` + registration `CONFIRMED`)
-- ⬜ 7.3 Payment methods settings: enable/disable bKash/Nagad/Bank, account numbers, instructions
-- ⬜ 7.4 Fee & event settings (fee per person, max guests, registration open/close)
-- ⬜ 7.5 Refund record + audit log for every admin action
-- ⬜ 7.6 Registrations list/detail (view, search, cancel)
-- ⬜ 7.7 Admin users: create, role, disable, revoke sessions (Super Admin only)
+- ✅ 7.1 Admin sidebar (links shown per role) + dashboard: registrations, confirmed people, waiting verification, net collected, oldest pending
+- ✅ 7.2 Payments queue (status tabs, search by code / TrxID / phone / name, paging) + detail page:
+      verify ✔ (atomic: payment `PAID` + registration `CONFIRMED`, amount must match, advisory lock → two admins can't both verify)
+      / reject ✖ with reason (member can pay again), same-sender warning, member photo
+- ✅ 7.3 Payment methods: number, name, type, instructions, order, active. Placeholder / invalid numbers can't be activated;
+      every change audited with old → new value
+- ✅ 7.4 Event details + fee settings (fee, max people, open/close, deadline in BD time); public pages update at once (`updateTag`);
+      new fee applies to new registrations only
+- ✅ 7.5 Refunds (partial or full, never more than paid; full refund → registration `CANCELLED`) + audit log page (filter by area)
+- ✅ 7.6 Registrations list (status tabs, search) + detail (photo via auth-only `/api/admin/registrations/[id]/photo`, payments);
+      cancel / reject (blocked while a verified payment exists — refund first; waiting payments are cancelled with it)
+- ✅ 7.7 Admin users (Super Admin only): create with one-time temporary password, change role, disable / enable,
+      sign out everywhere, reset 2FA; cannot act on yourself; last Super Admin is protected. Change own password on Security page
+- ✅ 7.8 Tests: 12 integration tests (incl. concurrent verify), 2 Playwright specs (verify/reject/settings/users/audit, 403 for a regular admin)
 
 ## Phase 8 — Photo card & extras
 - ⬜ 8.1 Photo card PNG via `next/og` ImageResponse (only for `CONFIRMED`)
@@ -81,7 +88,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - ⬜ 9.2 SMS (optional, BD SMS gateway)
 
 ## Phase 10 — Hardening & deploy
-- 🟡 10.1 Tests (Vitest + Playwright): done for registration/payment (46 unit+integration, 17 e2e); admin role tests pending
+- 🟡 10.1 Tests (Vitest + Playwright): 65 unit+integration, 20 e2e (registration, payment, admin auth, admin panel, roles)
 - ⬜ 10.1b Upstash Redis keys (rate limiting is in-memory until then — not reliable on Vercel)
 - ⬜ 10.2 Sentry, Vercel deploy (region `sin1`), separate Preview/Production Supabase projects
 - ⬜ 10.3 Supabase Pro (backups), Security Advisor check, launch checklist

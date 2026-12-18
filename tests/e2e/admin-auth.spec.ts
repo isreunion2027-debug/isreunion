@@ -96,8 +96,9 @@ test("admin login with forced two-factor enrolment", async ({ page, context }, i
   await page.getByRole("button", { name: /enable two-factor/i }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: /স্বাগতম, E2E Admin/ })).toBeVisible();
-  await expect(page.getByLabel("Permissions")).toContainText("payments.verify");
-  await expect(page.getByLabel("Permissions")).not.toContainText("settings.paymentMethods");
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link", { name: "Payments" })).toBeVisible(); // ADMIN can verify payments
+  await expect(nav.getByRole("link", { name: "Payment methods" })).toHaveCount(0); // ...but not change numbers
 
   // 5. Sign out → session gone
   await page.getByRole("button", { name: /sign out/i }).click();
